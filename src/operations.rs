@@ -135,7 +135,8 @@ impl Pairing<'_> {
             .waha
             .request(laravel::http::Method::GET, "/api/{session}/auth/qr")?
             .url_parameters([("session", self.waha.session())])
-            .query(params.pairs(self.waha.session()));
+            .query(params.pairs(self.waha.session()))
+            .accept("image/png");
         Ok(request.await?.bytes().to_vec())
     }
 
@@ -209,7 +210,8 @@ impl Pairing<'_> {
         let request = self
             .waha
             .request(laravel::http::Method::GET, "/api/screenshot")?
-            .query(params.pairs(self.waha.session()));
+            .query(params.pairs(self.waha.session()))
+            .accept("image/jpeg");
         Ok(request.await?.bytes().to_vec())
     }
 }
@@ -2354,7 +2356,8 @@ impl Media<'_> {
             .waha
             .request(laravel::http::Method::POST, "/api/{session}/media/convert/voice")?
             .url_parameters([("session", self.waha.session())])
-            .json(&body);
+            .json(&body)
+            .accept("audio/ogg; codecs=opus");
         Ok(request.await?.bytes().to_vec())
     }
 
@@ -2366,7 +2369,8 @@ impl Media<'_> {
             .waha
             .request(laravel::http::Method::POST, "/api/{session}/media/convert/video")?
             .url_parameters([("session", self.waha.session())])
-            .json(&body);
+            .json(&body)
+            .accept("video/mp4");
         Ok(request.await?.bytes().to_vec())
     }
 }

@@ -1,3 +1,4 @@
+use laravel::http::Method;
 use laravel::notification;
 use serde::{Deserialize, Serialize};
 
@@ -83,38 +84,44 @@ impl WahaChannel {
             waha = waha.with_session(session);
         }
 
-        match message.file {
-            None => {
-                waha.chatting()
-                    .send_text(MessageTextRequest {
-                        chat_id,
-                        text: message.text,
-                        link_preview: message.link_preview,
-                        ..Default::default()
-                    })
-                    .await?;
-            }
-            Some(file) if file.mimetype.starts_with("image/") => {
-                waha.chatting()
-                    .send_image(MessageImageRequest {
-                        chat_id,
-                        file: serde_json::to_value(file)?,
-                        caption: Some(message.text).filter(|text| !text.is_empty()),
-                        ..Default::default()
-                    })
-                    .await?;
-            }
-            Some(file) => {
-                waha.chatting()
-                    .send_file(MessageFileRequest {
-                        chat_id,
-                        file: serde_json::to_value(file)?,
-                        caption: Some(message.text).filter(|text| !text.is_empty()),
-                        ..Default::default()
-                    })
-                    .await?;
-            }
-        }
+        // Send through the raw request and ignore WAHA's answer: the answer's
+        // shape differs between WAHA engines, and a body that doesn't decode
+        // must not fail (and so retry) a message WhatsApp already accepted.
+        let session = waha.session().to_owned();
+        let caption = Some(message.text.clone()).filter(|text| !text.is_empty());
+        let (path, body) = match message.file {
+            None => (
+                "/api/sendText",
+                serde_json::to_value(MessageTextRequest {
+                    chat_id,
+                    text: message.text,
+                    link_preview: message.link_preview,
+                    session,
+                    ..Default::default()
+                })?,
+            ),
+            Some(file) if file.mimetype.starts_with("image/") => (
+                "/api/sendImage",
+                serde_json::to_value(MessageImageRequest {
+                    chat_id,
+                    file: serde_json::to_value(file)?,
+                    caption,
+                    session,
+                    ..Default::default()
+                })?,
+            ),
+            Some(file) => (
+                "/api/sendFile",
+                serde_json::to_value(MessageFileRequest {
+                    chat_id,
+                    file: serde_json::to_value(file)?,
+                    caption,
+                    session,
+                    ..Default::default()
+                })?,
+            ),
+        };
+        waha.request(Method::POST, path)?.json(body).await?;
 
         Ok(())
     }

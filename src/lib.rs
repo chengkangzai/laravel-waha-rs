@@ -222,12 +222,12 @@ fn trim_url(url: &str) -> Arc<str> {
     Arc::from(url.trim_end_matches('/'))
 }
 
-/// Decodes a JSON response. An empty body decodes as JSON `null`, so
-/// endpoints that answer with nothing return `Value::Null`.
-pub(crate) fn decode<T: DeserializeOwned>(response: client::Response) -> Result<T> {
+/// Decodes a JSON response. An empty body returns the type's default
+/// (`Value::Null`, an empty `Vec`, or a model with empty fields).
+pub(crate) fn decode<T: DeserializeOwned + Default>(response: client::Response) -> Result<T> {
     let body = response.bytes();
     if body.iter().all(u8::is_ascii_whitespace) {
-        return Ok(serde_json::from_slice(b"null")?);
+        return Ok(T::default());
     }
     Ok(serde_json::from_slice(body)?)
 }

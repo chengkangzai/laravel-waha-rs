@@ -73,8 +73,8 @@ def go_ident(name):
 
 
 def go_param(name):
-    ident = go_ident(name)
-    ident = ident[0].lower() + ident[1:]
+    ws = words(name) or ["value"]
+    ident = ws[0] + "".join(GO_INITIALISMS.get(w, w[:1].upper() + w[1:]) for w in ws[1:])
     if keyword.iskeyword(ident) or ident in {"type", "func", "range", "map", "chan", "go",
                                                "select", "interface", "package", "var",
                                                "default", "case", "fallthrough", "defer",
@@ -312,6 +312,7 @@ class Spec:
                 continue
             ct, media = next(iter(content.items()))
             if ct != "application/json":
+                o["response_ct"] = ct
                 return ("bytes",)
             return self.resolve_type(media.get("schema", {}), o["group"] + o["name"] + "Response")
         # The spec doesn't describe the body, but WAHA often sends one anyway:
@@ -456,6 +457,8 @@ def emit_go(spec, out_dir):
                 chain += ".Query(params.values(s.client.session))"
             if o["body"]:
                 chain += ".JSON(body)"
+            if o.get("response_ct"):
+                chain += f'.Accept("{o["response_ct"]}")'
             call = f'{chain}.Send(ctx, "{o["method"]}", "{o["path"]}")'
             if resp is None:
                 s.append(f"\t_, err := {call}\n\treturn err\n}}\n\n")
@@ -589,6 +592,8 @@ def emit_rust(spec, out_dir):
                 s.append("\n            .query(params.pairs(self.waha.session()))")
             if o["body"]:
                 s.append("\n            .json(&body)")
+            if o.get("response_ct"):
+                s.append(f'\n            .accept("{o["response_ct"]}")')
             s.append(";\n")
             if resp is None:
                 s.append("        request.await?;\n        Ok(())\n    }\n\n")
